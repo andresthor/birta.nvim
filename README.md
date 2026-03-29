@@ -64,6 +64,7 @@ require("birta").setup({
   reading_mode = false,      -- start in reading mode
   font_body = nil,           -- body font family
   font_mono = nil,           -- monospace font family
+  static_mode = false,       -- render to HTML file, open, and exit (no live server)
 })
 ```
 
