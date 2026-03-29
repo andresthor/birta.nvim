@@ -117,7 +117,7 @@ function M.preview()
   local job_id = vim.fn.jobstart(cmd, {
     on_stderr = function(_, data)
       for _, line in ipairs(data) do
-        local p = line:match("http://127%.0%.0%.1:(%d+)")
+        local p = line:match("127%.0%.0%.1:(%d+)")
         if p and not state.port then
           state.port = tonumber(p)
           vim.schedule(function()
