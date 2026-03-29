@@ -1,6 +1,14 @@
-# birta.nvim
+<p align="center">
+  <img src="https://raw.githubusercontent.com/andresthor/birta/main/assets/readme/birta-logo.png" width="120" alt="birta logo"/>
+</p>
 
-Neovim plugin for [birta](https://github.com/andresthor/birta) — a fast markdown previewer with GitHub-style rendering.
+<h3 align="center">
+  birta.nvim
+</h3>
+
+<p align="center">
+  Neovim plugin for <a href="https://github.com/andresthor/birta">birta</a> — a fast markdown previewer with GitHub-style rendering
+</p>
 
 ## Requirements
 
