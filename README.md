@@ -10,6 +10,12 @@
   Neovim plugin for <a href="https://github.com/hugvit/birta">birta</a> — a fast markdown previewer with GitHub-style rendering
 </p>
 
+## Features
+
+- **Per-buffer preview** — each buffer gets its own server instance
+- **Scroll sync** — cursor movement in Neovim scrolls the browser preview
+- **Auto-cleanup** — preview stops when the buffer is deleted or Neovim exits
+
 ## Requirements
 
 - Neovim >= 0.9
@@ -23,7 +29,7 @@
 {
   "hugvit/birta.nvim",
   cmd = { "Birta" },
-  opts = {},  -- see Configuration below
+  opts = {},  -- see Configuration options
 }
 ```
 
@@ -33,18 +39,18 @@
 use {
   "hugvit/birta.nvim",
   config = function()
-    require("birta").setup()  -- see Configuration below
+    require("birta").setup()  -- see Configuration options
   end,
 }
 ```
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `:Birta start` | Start preview for the current buffer |
-| `:Birta stop` | Stop preview for the current buffer |
-| `:Birta toggle` | Toggle preview on/off |
+| Command         | Description                          |
+| --------------- | ------------------------------------ |
+| `:Birta start`  | Start preview for the current buffer |
+| `:Birta stop`   | Stop preview for the current buffer  |
+| `:Birta toggle` | Toggle preview on/off                |
 
 <sub>The previous commands `:BirtaPreview`, `:BirtaStop`, and `:BirtaToggle` have been deprecated in favor of the subcommand pattern above.</sub>
 
@@ -89,9 +95,3 @@ require("birta").setup({
 ```
 
 The default keybindings in birta are single letters (`r`, `d`, `t`) which may conflict with browser extensions like Vimium. Use `Alt+` prefixed keys to avoid collisions. Set a key to `"none"` to disable a binding.
-
-## Features
-
-- **Per-buffer preview** — each buffer gets its own server instance
-- **Scroll sync** — cursor movement in Neovim scrolls the browser preview
-- **Auto-cleanup** — preview stops when the buffer is deleted or Neovim exits
