@@ -16,6 +16,7 @@ local config = {
   font_body = nil,
   font_mono = nil,
   static_mode = false,
+  bind = nil,
 }
 
 -- Per-buffer state: buf -> { job_id, port, scroll_timer, scroll_augroup }
@@ -37,6 +38,12 @@ local function build_cmd(file)
   if config.static_mode then table.insert(cmd, "--static") end
   if config.font_body then table.insert(cmd, "--font-body"); table.insert(cmd, config.font_body) end
   if config.font_mono then table.insert(cmd, "--font-mono"); table.insert(cmd, config.font_mono) end
+  if config.bind then
+    for action, key in pairs(config.bind) do
+      table.insert(cmd, "--bind")
+      table.insert(cmd, action .. "=" .. key)
+    end
+  end
   table.insert(cmd, file)
   return cmd
 end

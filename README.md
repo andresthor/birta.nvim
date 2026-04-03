@@ -23,7 +23,7 @@
 {
   "hugvit/birta.nvim",
   cmd = { "Birta" },
-  opts = {},
+  opts = {},  -- see Configuration below
 }
 ```
 
@@ -33,7 +33,7 @@
 use {
   "hugvit/birta.nvim",
   config = function()
-    require("birta").setup()
+    require("birta").setup()  -- see Configuration below
   end,
 }
 ```
@@ -67,10 +67,28 @@ require("birta").setup({
   font_body = nil,           -- body font family
   font_mono = nil,           -- monospace font family
   static_mode = false,       -- render to HTML file, open, and exit (no live server)
+  bind = nil,                -- keybinding overrides (table, see below)
 })
 ```
 
 All options map directly to `birta` CLI flags.
+
+### Keybindings
+
+The `bind` option lets you override birta's browser keybindings. Pass a table mapping action names to key strings:
+
+```lua
+require("birta").setup({
+  bind = {
+    toggle_reading = "Alt+r",
+    toggle_dark = "Alt+d",
+    focus_theme = "Alt+t",
+    exit_reading = "Escape",
+  },
+})
+```
+
+The default keybindings in birta are single letters (`r`, `d`, `t`) which may conflict with browser extensions like Vimium. Use `Alt+` prefixed keys to avoid collisions. Set a key to `"none"` to disable a binding.
 
 ## Features
 
