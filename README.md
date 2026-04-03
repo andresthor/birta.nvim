@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/andresthor/birta/main/assets/readme/birta-logo.png" width="120" alt="birta logo"/>
+  <img src="https://raw.githubusercontent.com/hugvit/birta/main/assets/readme/birta-logo.png" width="120" alt="birta logo"/>
 </p>
 
 <h3 align="center">
@@ -7,13 +7,13 @@
 </h3>
 
 <p align="center">
-  Neovim plugin for <a href="https://github.com/andresthor/birta">birta</a> — a fast markdown previewer with GitHub-style rendering
+  Neovim plugin for <a href="https://github.com/hugvit/birta">birta</a> — a fast markdown previewer with GitHub-style rendering
 </p>
 
 ## Requirements
 
 - Neovim >= 0.9
-- [birta](https://github.com/andresthor/birta) CLI in your `PATH`
+- [birta](https://github.com/hugvit/birta) CLI in your `PATH`
 
 ## Install
 
@@ -21,7 +21,7 @@
 
 ```lua
 {
-  "andresthor/birta.nvim",
+  "hugvit/birta.nvim",
   cmd = { "BirtaPreview", "BirtaStop", "BirtaToggle" },
   opts = {},
 }
@@ -31,7 +31,7 @@
 
 ```lua
 use {
-  "andresthor/birta.nvim",
+  "hugvit/birta.nvim",
   config = function()
     require("birta").setup()
   end,
