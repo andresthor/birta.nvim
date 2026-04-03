@@ -98,7 +98,7 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
 })
 
 --- Start preview for the current buffer.
-function M.preview()
+function M.start()
   local buf = vim.api.nvim_get_current_buf()
 
   if buffers[buf] then
@@ -178,7 +178,7 @@ function M.toggle()
   if buffers[buf] then
     M.stop(buf)
   else
-    M.preview()
+    M.start()
   end
 end
 

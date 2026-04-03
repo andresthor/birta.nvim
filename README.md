@@ -22,7 +22,7 @@
 ```lua
 {
   "hugvit/birta.nvim",
-  cmd = { "BirtaPreview", "BirtaStop", "BirtaToggle" },
+  cmd = { "Birta" },
   opts = {},
 }
 ```
@@ -42,9 +42,11 @@ use {
 
 | Command | Description |
 |---------|-------------|
-| `:BirtaPreview` | Start preview for the current buffer |
-| `:BirtaStop` | Stop preview for the current buffer |
-| `:BirtaToggle` | Toggle preview on/off |
+| `:Birta start` | Start preview for the current buffer |
+| `:Birta stop` | Stop preview for the current buffer |
+| `:Birta toggle` | Toggle preview on/off |
+
+<sub>The previous commands `:BirtaPreview`, `:BirtaStop`, and `:BirtaToggle` have been deprecated in favor of the subcommand pattern above.</sub>
 
 ## Configuration
 
