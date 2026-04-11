@@ -13,6 +13,7 @@ local config = {
   light = false,
   dark = false,
   reading_mode = false,
+  raw_mode = false,
   font_body = nil,
   font_mono = nil,
   static_mode = false,
@@ -35,6 +36,7 @@ local function build_cmd(file)
   if config.light then table.insert(cmd, "--light") end
   if config.dark then table.insert(cmd, "--dark") end
   if config.reading_mode then table.insert(cmd, "--reading-mode") end
+  if config.raw_mode then table.insert(cmd, "--raw") end
   if config.static_mode then table.insert(cmd, "--static") end
   if config.font_body then table.insert(cmd, "--font-body"); table.insert(cmd, config.font_body) end
   if config.font_mono then table.insert(cmd, "--font-mono"); table.insert(cmd, config.font_mono) end

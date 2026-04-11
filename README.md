@@ -70,6 +70,7 @@ require("birta").setup({
   light = false,             -- start in light mode
   dark = false,              -- start in dark mode
   reading_mode = false,      -- start in reading mode
+  raw_mode = false,          -- start in raw mode (source view)
   font_body = nil,           -- body font family
   font_mono = nil,           -- monospace font family
   static_mode = false,       -- render to HTML file, open, and exit (no live server)
@@ -88,6 +89,7 @@ require("birta").setup({
   bind = {
     toggle_reading = "Alt+r",
     toggle_dark = "Alt+d",
+    toggle_raw = "Alt+u",
     focus_theme = "Alt+t",
     exit_reading = "Escape",
   },
