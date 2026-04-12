@@ -14,6 +14,9 @@
 
 - **Per-buffer preview** — each buffer gets its own server instance
 - **Scroll sync** — cursor movement in Neovim scrolls the browser preview
+- **Theme support** — custom and bundled; GitHub, Dracula, Nord, Catppuccin, Tokyo Night, and more, with live hot-swap in the browser
+- **Reading mode** — distraction-free centered layout for prose
+- **Raw source view** — toggle between rendered preview and syntax-highlighted source
 - **Auto-cleanup** — preview stops when the buffer is deleted or Neovim exits
 
 ## Requirements
