@@ -17,6 +17,7 @@ local config = {
   font_body = nil,
   font_mono = nil,
   static_mode = false,
+  out = nil,
   bind = nil,
 }
 
@@ -38,6 +39,7 @@ local function build_cmd(file)
   if config.reading_mode then table.insert(cmd, "--reading-mode") end
   if config.raw_mode then table.insert(cmd, "--raw") end
   if config.static_mode then table.insert(cmd, "--static") end
+  if config.out then table.insert(cmd, "--out"); table.insert(cmd, config.out) end
   if config.font_body then table.insert(cmd, "--font-body"); table.insert(cmd, config.font_body) end
   if config.font_mono then table.insert(cmd, "--font-mono"); table.insert(cmd, config.font_mono) end
   if config.bind then

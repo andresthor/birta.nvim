@@ -76,7 +76,8 @@ require("birta").setup({
   raw_mode = false,          -- start in raw mode (source view)
   font_body = nil,           -- body font family
   font_mono = nil,           -- monospace font family
-  static_mode = false,       -- render to HTML file, open, and exit (no live server)
+  static_mode = false,       -- export a self-contained HTML bundle, open it, and exit (no live server)
+  out = nil,                 -- output dir for static_mode (nil = temp birta-<name> folder)
   bind = nil,                -- keybinding overrides (table, see below)
 })
 ```
