@@ -22,7 +22,7 @@
 
 ## Requirements
 
-- Neovim >= 0.9
+- Neovim >= 0.10
 - [birta](https://github.com/hugvit/birta) CLI in your `PATH` (0.14+ for `:Birta diff` and the newer options)
 
 ## Install
