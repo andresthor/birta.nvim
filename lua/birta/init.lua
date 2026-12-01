@@ -156,7 +156,9 @@ local function launch(buf, cmd)
         if p and not state.port then
           state.port = tonumber(p)
           vim.schedule(function()
-            setup_scroll(buf, state.port)
+            if buffers[buf] == state then
+              setup_scroll(buf, state.port)
+            end
           end)
         end
       end
