@@ -17,12 +17,13 @@
 - **Theme support** — custom and bundled; GitHub, Dracula, Nord, Catppuccin, Tokyo Night, and more, with live hot-swap in the browser
 - **Reading mode** — distraction-free centered layout for prose
 - **Raw source view** — toggle between rendered preview and syntax-highlighted source
+- **Live git diff** — see the current file's changes against `HEAD` or any revision
 - **Auto-cleanup** — preview stops when the buffer is deleted or Neovim exits
 
 ## Requirements
 
 - Neovim >= 0.9
-- [birta](https://github.com/hugvit/birta) CLI in your `PATH`
+- [birta](https://github.com/hugvit/birta) CLI in your `PATH` (0.14+ for `:Birta diff` and the newer options)
 
 ## Install
 
@@ -49,11 +50,14 @@ use {
 
 ## Commands
 
-| Command         | Description                          |
-| --------------- | ------------------------------------ |
-| `:Birta start`  | Start preview for the current buffer |
-| `:Birta stop`   | Stop preview for the current buffer  |
-| `:Birta toggle` | Toggle preview on/off                |
+| Command             | Description                                                  |
+| ------------------- | ------------------------------------------------------------ |
+| `:Birta start`      | Start preview for the current buffer                         |
+| `:Birta stop`       | Stop preview for the current buffer                          |
+| `:Birta toggle`     | Toggle preview on/off                                        |
+| `:Birta diff [REV]` | Live diff of the current file against `REV` (default `HEAD`) |
+
+`:Birta diff` compares the file on disk, so the diff refreshes when you `:write`. Pass a revision to compare against an older version, e.g. `:Birta diff HEAD~1` or `:Birta diff main`. The file must be in a git repository and exist at that revision; for an untracked file, use `:Birta start` instead. A buffer runs one preview or diff at a time; `:Birta stop` ends either.
 
 <sub>The previous commands `:BirtaPreview`, `:BirtaStop`, and `:BirtaToggle` have been deprecated in favor of the subcommand pattern above.</sub>
 
@@ -78,11 +82,18 @@ require("birta").setup({
   font_mono = nil,           -- monospace font family
   static_mode = false,       -- export a self-contained HTML bundle, open it, and exit (no live server)
   out = nil,                 -- output dir for static_mode (nil = temp birta-<name> folder)
+  no_front_matter = false,   -- show YAML front matter as markdown instead of a table
+  no_embeds = false,         -- leave Obsidian ![[image]] embeds as plain text
+  tags = false,              -- render Obsidian #tags as tags
+  keep_alive = false,        -- keep serving after the last browser tab closes
+  diff_layout = nil,         -- :Birta diff layout: "auto" | "unified" | "split" (nil = birta default, auto)
   bind = nil,                -- keybinding overrides (table, see below)
 })
 ```
 
-All options map directly to `birta` CLI flags.
+All options map directly to `birta` CLI flags. `static_mode` and `out` apply only to `:Birta start`, and `diff_layout` only to `:Birta diff`.
+
+By default, the preview stops when you close its last browser tab, and `:Birta start` opens a new one. With `keep_alive = true`, the server keeps running until `:Birta stop` or until you delete the buffer. Reopen the tab yourself at the same URL.
 
 ### Keybindings
 
