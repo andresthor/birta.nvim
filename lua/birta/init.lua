@@ -163,8 +163,11 @@ local function launch(buf, cmd)
     end,
     on_exit = function(_, code)
       vim.schedule(function()
-        teardown_scroll(buf)
-        buffers[buf] = nil
+        -- A stopped job can exit after a newer one took over this buffer
+        if buffers[buf] == state then
+          teardown_scroll(buf)
+          buffers[buf] = nil
+        end
         if code ~= 0 and code ~= 143 then
           vim.notify("birta: exited with code " .. code, vim.log.levels.WARN)
         end
