@@ -18,13 +18,20 @@ local config = {
   font_mono = nil,
   static_mode = false,
   out = nil,
+  no_front_matter = false,
+  no_embeds = false,
+  tags = false,
+  keep_alive = false,
+  diff_layout = nil,
   bind = nil,
 }
 
 -- Per-buffer state: buf -> { job_id, port, scroll_timer, scroll_augroup }
 local buffers = {}
 
-local function build_cmd(file)
+---@param targets string[] file to preview, or the `--diff` operands
+---@param diff? boolean
+local function build_cmd(targets, diff)
   local cmd = { config.cmd }
   if config.theme then table.insert(cmd, "--theme"); table.insert(cmd, config.theme) end
   if config.syntax_theme then table.insert(cmd, "--syntax-theme"); table.insert(cmd, config.syntax_theme) end
@@ -38,8 +45,17 @@ local function build_cmd(file)
   if config.dark then table.insert(cmd, "--dark") end
   if config.reading_mode then table.insert(cmd, "--reading-mode") end
   if config.raw_mode then table.insert(cmd, "--raw") end
-  if config.static_mode then table.insert(cmd, "--static") end
-  if config.out then table.insert(cmd, "--out"); table.insert(cmd, config.out) end
+  if config.no_front_matter then table.insert(cmd, "--no-front-matter") end
+  if config.no_embeds then table.insert(cmd, "--no-embeds") end
+  if config.tags then table.insert(cmd, "--tags") end
+  if config.keep_alive then table.insert(cmd, "--keep-alive") end
+  -- birta rejects --static with --diff, and --diff-layout without it
+  if diff then
+    if config.diff_layout then table.insert(cmd, "--diff-layout"); table.insert(cmd, config.diff_layout) end
+  else
+    if config.static_mode then table.insert(cmd, "--static") end
+    if config.out then table.insert(cmd, "--out"); table.insert(cmd, config.out) end
+  end
   if config.font_body then table.insert(cmd, "--font-body"); table.insert(cmd, config.font_body) end
   if config.font_mono then table.insert(cmd, "--font-mono"); table.insert(cmd, config.font_mono) end
   if config.bind then
@@ -48,7 +64,8 @@ local function build_cmd(file)
       table.insert(cmd, action .. "=" .. key)
     end
   end
-  table.insert(cmd, file)
+  if diff then table.insert(cmd, "--diff") end
+  vim.list_extend(cmd, targets)
   return cmd
 end
 
@@ -108,8 +125,9 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
   end,
 })
 
---- Start preview for the current buffer.
-function M.start()
+--- Return the current buffer and its file, or nil if a preview can't start.
+---@return number?, string?
+local function current_target()
   local buf = vim.api.nvim_get_current_buf()
 
   if buffers[buf] then
@@ -122,11 +140,15 @@ function M.start()
     vim.notify("birta: buffer has no file", vim.log.levels.ERROR)
     return
   end
+  return buf, file
+end
 
+---@param buf number
+---@param cmd string[]
+local function launch(buf, cmd)
   local state = { job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil }
   buffers[buf] = state
 
-  local cmd = build_cmd(file)
   local job_id = vim.fn.jobstart(cmd, {
     on_stderr = function(_, data)
       for _, line in ipairs(data) do
@@ -165,6 +187,58 @@ function M.start()
       M.stop(buf)
     end,
   })
+end
+
+--- Start preview for the current buffer.
+function M.start()
+  local buf, file = current_target()
+  if not buf then return end
+  launch(buf, build_cmd({ file }))
+end
+
+---@param args string[]
+---@param cwd string
+---@return boolean
+local function git_ok(args, cwd)
+  local ok, res = pcall(function()
+    return vim.system(vim.list_extend({ "git", "-C", cwd }, args), { text = true }):wait()
+  end)
+  return ok and res.code == 0
+end
+
+--- Start a live diff of the current buffer's file against a git revision.
+--- Diffs the file on disk, so unsaved changes show after `:write`.
+---@param rev? string revision to compare against (default HEAD)
+function M.diff(rev)
+  local buf, file = current_target()
+  if not buf then return end
+
+  -- git rejects paths that reach the repo through a symlink
+  local path = vim.fn.resolve(vim.fn.fnamemodify(file, ":p"))
+  local dir = vim.fn.fnamemodify(path, ":h")
+  local name = vim.fn.fnamemodify(path, ":t")
+
+  if vim.fn.filereadable(path) == 0 then
+    vim.notify("birta: " .. name .. " is not saved to disk yet", vim.log.levels.ERROR)
+    return
+  end
+  if not git_ok({ "rev-parse", "--is-inside-work-tree" }, dir) then
+    vim.notify("birta: " .. name .. " is not in a git repository", vim.log.levels.ERROR)
+    return
+  end
+  local target = rev or "HEAD"
+  if not git_ok({ "rev-parse", "--verify", "--quiet", target .. "^{commit}" }, dir) then
+    vim.notify("birta: unknown git revision '" .. target .. "'", vim.log.levels.ERROR)
+    return
+  end
+  if not git_ok({ "cat-file", "-e", target .. ":./" .. name }, dir) then
+    local why = rev and ("does not exist at " .. rev) or "is not committed yet (untracked or newly added)"
+    vim.notify("birta: " .. name .. " " .. why, vim.log.levels.ERROR)
+    return
+  end
+
+  local targets = rev and { rev .. ":" .. path, path } or { path }
+  launch(buf, build_cmd(targets, true))
 end
 
 --- Stop preview for a buffer (defaults to current).
