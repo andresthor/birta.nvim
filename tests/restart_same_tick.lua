@@ -1,5 +1,10 @@
 -- nvim --headless -u NONE --cmd 'set rtp+=.' -l tests/restart_same_tick.lua
 -- Needs birta in PATH. Exits non-zero on failure.
+if vim.fn.executable("birta") == 0 then
+  io.write("SKIP: birta not in PATH\n")
+  os.exit(2)
+end
+
 vim.cmd("runtime plugin/birta.lua")
 local b = require("birta")
 b.setup({ no_open = true })
