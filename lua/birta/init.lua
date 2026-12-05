@@ -22,6 +22,7 @@ local config = {
   no_embeds = false,
   tags = false,
   keep_alive = false,
+  read_only = false,
   diff_layout = nil,
   bind = nil,
 }
@@ -49,6 +50,7 @@ local function build_cmd(targets, diff)
   if config.no_embeds then table.insert(cmd, "--no-embeds") end
   if config.tags then table.insert(cmd, "--tags") end
   if config.keep_alive then table.insert(cmd, "--keep-alive") end
+  if config.read_only then table.insert(cmd, "--read-only") end
   -- birta rejects --static with --diff, and --diff-layout without it
   if diff then
     if config.diff_layout then table.insert(cmd, "--diff-layout"); table.insert(cmd, config.diff_layout) end
