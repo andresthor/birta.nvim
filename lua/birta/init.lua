@@ -148,10 +148,20 @@ end
 local function launch(buf, cmd)
   local state = { job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil }
   buffers[buf] = state
+  -- birta (and clap) print why a run failed as "Error: ..." / "error: ..." on stderr
+  local err_lines, partial = {}, ""
+  local function collect(line)
+    if #err_lines == 0 and not line:match("^[Ee]rror:") then return end
+    if line ~= "" and #err_lines < 10 then table.insert(err_lines, line) end
+  end
 
   local job_id = vim.fn.jobstart(cmd, {
     on_stderr = function(_, data)
+      -- data[1] continues the previous chunk's last line; the last item may be partial
+      data[1] = partial .. data[1]
+      partial = table.remove(data)
       for _, line in ipairs(data) do
+        collect(line)
         local p = line:match("127%.0%.0%.1:(%d+)")
         if p and not state.port then
           state.port = tonumber(p)
@@ -164,6 +174,7 @@ local function launch(buf, cmd)
       end
     end,
     on_exit = function(_, code)
+      collect(partial)
       vim.schedule(function()
         -- A stopped job can exit after a newer one took over this buffer
         if buffers[buf] == state then
@@ -171,7 +182,11 @@ local function launch(buf, cmd)
           buffers[buf] = nil
         end
         if code ~= 0 and code ~= 143 then
-          vim.notify("birta: exited with code " .. code, vim.log.levels.WARN)
+          local msg = "exited with code " .. code
+          if #err_lines > 0 then
+            msg = (table.concat(err_lines, "\n"):gsub("^[Ee]rror:%s*", ""))
+          end
+          vim.notify("birta: " .. msg, vim.log.levels.WARN)
         end
       end)
     end,

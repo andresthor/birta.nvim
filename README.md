@@ -95,6 +95,8 @@ All options map directly to `birta` CLI flags. `static_mode` and `out` apply onl
 
 By default, the preview stops when you close its last browser tab, and `:Birta start` opens a new one. With `keep_alive = true`, the server keeps running until `:Birta stop` or until you delete the buffer. Reopen the tab yourself at the same URL.
 
+If birta refuses or fails to start a preview (a missing file, a secret-shaped path such as `.env`, a binary or oversized file), the plugin shows birta's own error message.
+
 ### Keybindings
 
 The `bind` option lets you override birta's browser keybindings. Pass a table mapping action names to key strings:
