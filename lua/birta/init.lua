@@ -27,7 +27,7 @@ local config = {
   bind = nil,
 }
 
--- Per-buffer state: buf -> { job_id, port, scroll_timer, scroll_augroup, watcher, watch_timer }
+-- Per-buffer state: buf -> { job_id, port, scroll_timer, scroll_augroup, watcher, watch_timer, watch_augroup }
 local buffers = {}
 
 ---@param targets string[] file to preview, or the `--diff` operands
@@ -127,6 +127,10 @@ local function teardown_watch(buf)
     state.watcher:close()
     state.watcher = nil
   end
+  if state.watch_augroup then
+    vim.api.nvim_del_augroup_by_id(state.watch_augroup)
+    state.watch_augroup = nil
+  end
 end
 
 --- Reload the buffer when its file changes on disk, e.g. a checkbox ticked in the browser.
@@ -141,16 +145,27 @@ local function setup_watch(buf, path)
   state.watcher, state.watch_timer = watcher, timer
   local dir, name = vim.fn.fnamemodify(path, ":h"), vim.fn.fnamemodify(path, ":t")
 
+  -- Tells the file's own writes (:write, a reload) apart from changes made elsewhere
+  local function stat_key()
+    local st = vim.uv.fs_stat(path)
+    return st and table.concat({ st.ino, st.size, st.mtime.sec, st.mtime.nsec }, ":") or "gone"
+  end
+  local seen = stat_key()
+  state.watch_augroup = vim.api.nvim_create_augroup("BirtaWatch" .. buf, { clear = true })
+  vim.api.nvim_create_autocmd("BufWritePost", {
+    group = state.watch_augroup,
+    buffer = buf,
+    callback = function() seen = stat_key() end,
+  })
+
   local function reload()
     if buffers[buf] ~= state or not vim.api.nvim_buf_is_valid(buf) then return end
+    local key = stat_key()
+    if key == seen then return end
+    seen = key
     local autoread = vim.api.nvim_get_option_value("autoread", { buf = buf })
     if autoread == nil then autoread = vim.o.autoread end
-    local modified = vim.bo[buf].modified
-    if modified or not autoread then
-      -- Our own :write also lands here; it leaves disk and buffer equal
-      if not modified and vim.deep_equal(vim.fn.readfile(path), vim.api.nvim_buf_get_lines(buf, 0, -1, false)) then
-        return
-      end
+    if vim.bo[buf].modified or not autoread or key == "gone" then
       -- Not checktime: it would prompt, and keys typed meanwhile would answer the prompt
       vim.notify("birta: " .. name .. " changed on disk", vim.log.levels.WARN)
       return
@@ -203,7 +218,8 @@ end
 ---@param cmd string[]
 local function launch(buf, cmd)
   local state = {
-    job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil, watcher = nil, watch_timer = nil,
+    job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil,
+    watcher = nil, watch_timer = nil, watch_augroup = nil,
   }
   buffers[buf] = state
   -- birta (and clap) print why a run failed as "Error: ..." / "error: ..." on stderr

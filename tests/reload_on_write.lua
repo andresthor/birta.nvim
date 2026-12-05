@@ -51,9 +51,24 @@ first = run(false)
 check("noautoread warns and keeps the buffer", first == "- [ ] task" and #notes == 1)
 notes = {}
 vim.cmd("edit!")
-vim.cmd("write")
+vim.cmd("silent write")
 vim.wait(400)
 check("noautoread: our own :write is not reported", #notes == 0)
+b.stop()
+
+first = run(false)
+notes = {}
+os.remove(file)
+vim.wait(400)
+check("noautoread: a removed file warns without an error", #notes == 1)
+b.stop()
+
+local _, buf = run(true)
+notes = {}
+vim.cmd("silent write")
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "typed right after :write" })
+vim.wait(400)
+check("an edit right after our own :write is not reported", #notes == 0)
 b.stop()
 
 first = run(true, "unsaved")
