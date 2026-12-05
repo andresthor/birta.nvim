@@ -14,6 +14,7 @@
 
 - **Per-buffer preview** — each buffer gets its own server instance
 - **Scroll sync** — cursor movement in Neovim scrolls the browser preview
+- **Two-way checkboxes** — ticking a task in the browser reloads the buffer in Neovim
 - **Theme support** — custom and bundled; GitHub, Dracula, Nord, Catppuccin, Tokyo Night, and more, with live hot-swap in the browser
 - **Reading mode** — distraction-free centered layout for prose
 - **Raw source view** — toggle between rendered preview and syntax-highlighted source
@@ -96,7 +97,7 @@ All options map directly to `birta` CLI flags. `static_mode` and `out` apply onl
 
 By default, the preview stops when you close its last browser tab, and `:Birta start` opens a new one. With `keep_alive = true`, the server keeps running until `:Birta stop` or until you delete the buffer. Reopen the tab yourself at the same URL.
 
-By default, ticking a task-list checkbox in the browser writes the change to the file. Set `read_only = true` to keep the browser from writing your files (birta 0.17+).
+By default, ticking a task-list checkbox in the browser writes the change to the file, and the plugin reloads the buffer, even with `'noautoread'`. If the buffer has unsaved changes, Neovim warns you instead of reloading it. Set `read_only = true` to keep the browser from writing your files (birta 0.17+).
 
 If birta refuses or fails to start a preview (a missing file, a secret-shaped path such as `.env`, a binary or oversized file), the plugin shows birta's own error message.
 
