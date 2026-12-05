@@ -168,9 +168,24 @@ local function setup_watch(buf, path)
     seen = key
     local autoread = vim.api.nvim_get_option_value("autoread", { buf = buf })
     if autoread == nil then autoread = vim.o.autoread end
-    if vim.bo[buf].modified or not autoread or key == "gone" then
-      -- Not checktime: it would prompt, and keys typed meanwhile would answer the prompt
-      vim.notify("birta: " .. name .. " changed on disk", vim.log.levels.WARN)
+    -- Not checktime: it would prompt, and keys typed meanwhile would answer the prompt
+    if key == "gone" then
+      vim.notify("birta: " .. name .. " was removed or renamed on disk", vim.log.levels.WARN)
+      return
+    end
+    if vim.bo[buf].modified then
+      -- Likely a browser save; :write still asks first. One line: a wrapped one prompts mid-typing
+      local tail = " changed on disk; unsaved changes kept (:Birta compare)"
+      local room = math.max(vim.v.echospace - #"birta: " - #tail, 8)
+      local shown = name
+      if vim.fn.strdisplaywidth(name) > room then
+        shown = "…" .. vim.fn.strcharpart(name, vim.fn.strchars(name) - room + 1)
+      end
+      vim.notify("birta: " .. shown .. tail, vim.log.levels.WARN)
+      return
+    end
+    if not autoread then
+      vim.notify("birta: " .. name .. " changed on disk (:edit loads it)", vim.log.levels.WARN)
       return
     end
     vim.cmd.checktime(buf)
@@ -541,6 +556,61 @@ function M.clear_annotations(ids)
   if report ~= "" then vim.notify(report, vim.log.levels.INFO) end
 
   refresh_qf(file, qf_items(data.annotations, file))
+end
+
+--- Show the current buffer against its file on disk, in a diff split. The disk side is a scratch
+--- copy: edit the buffer, then :write, or :edit! to take the file as it is.
+-- buf -> window showing its disk copy
+local compare_wins = {}
+
+function M.compare()
+  local buf = vim.api.nvim_get_current_buf()
+  local file = vim.api.nvim_buf_get_name(buf)
+  if file == "" or vim.bo[buf].buftype ~= "" then
+    vim.notify("birta: buffer has no file", vim.log.levels.ERROR)
+    return
+  end
+  local path = vim.fn.fnamemodify(file, ":p")
+  if vim.fn.filereadable(path) == 0 then
+    vim.notify("birta: " .. vim.fn.fnamemodify(path, ":t") .. " is not on disk", vim.log.levels.ERROR)
+    return
+  end
+  local ok, lines = pcall(vim.fn.readfile, path)
+  if not ok then
+    vim.notify("birta: can't read " .. path, vim.log.levels.ERROR)
+    return
+  end
+
+  -- A second compare replaces the first, so one closed split can't end the other's diff
+  local prev = compare_wins[buf]
+  -- The window may show another file by now; close it only while it holds the disk copy
+  if prev and vim.api.nvim_win_is_valid(prev)
+    and vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(prev)):find("^birta://disk/") then
+    vim.api.nvim_win_close(prev, true)
+  end
+  local win = vim.api.nvim_get_current_win()
+  vim.cmd("vertical leftabove new")
+  compare_wins[buf] = vim.api.nvim_get_current_win()
+  local disk = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_lines(disk, 0, -1, false, lines)
+  vim.bo[disk].buftype = "nofile"
+  vim.bo[disk].bufhidden = "wipe"
+  vim.bo[disk].swapfile = false
+  vim.bo[disk].modifiable = false
+  vim.bo[disk].filetype = vim.bo[buf].filetype
+  pcall(vim.api.nvim_buf_set_name, disk, "birta://disk/" .. path)
+  vim.cmd("diffthis")
+  vim.api.nvim_win_call(win, function() vim.cmd("diffthis") end)
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    buffer = disk,
+    once = true,
+    callback = function()
+      if vim.api.nvim_win_is_valid(win) then
+        vim.api.nvim_win_call(win, function() vim.cmd("diffoff") end)
+      end
+    end,
+  })
+  vim.api.nvim_set_current_win(win)
 end
 
 --- Stop preview for a buffer (defaults to current).

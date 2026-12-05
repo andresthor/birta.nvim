@@ -9,6 +9,7 @@ local subcommands = {
   toggle = function() require("birta").toggle() end,
   diff = function(rev) require("birta").diff(rev) end,
   ["diff!"] = function(rev) require("birta").diff_root(rev) end,
+  compare = function() require("birta").compare() end,
   annotations = function(action, ids)
     if action == nil then
       require("birta").annotations()
