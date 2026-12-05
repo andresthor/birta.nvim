@@ -59,6 +59,13 @@ check("the other side holds the file on disk",
 check("the disk side is a read-only scratch copy",
   disk and vim.bo[disk].buftype == "nofile" and not vim.bo[disk].modifiable)
 check("both windows are in diff mode", vim.wo[wins[1]].diff and vim.wo[wins[2]].diff)
+-- The old compare window now shows another file: a new compare must leave it open
+local other = vim.api.nvim_tabpage_list_wins(0)[1] == vim.api.nvim_get_current_win()
+  and vim.api.nvim_tabpage_list_wins(0)[2] or vim.api.nvim_tabpage_list_wins(0)[1]
+vim.api.nvim_win_call(other, function() vim.cmd("enew") end)
+vim.cmd("Birta compare")
+check("compare leaves a reused window open", vim.api.nvim_win_is_valid(other) and #vim.api.nvim_tabpage_list_wins(0) == 3)
+vim.api.nvim_win_close(other, true)
 vim.cmd("Birta compare")
 check("a second compare replaces the first", #vim.api.nvim_tabpage_list_wins(0) == 2)
 for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
@@ -66,6 +73,25 @@ for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 end
 vim.api.nvim_buf_delete(disk, { force = true })
 check("closing the disk side ends diff mode", not vim.wo[vim.api.nvim_get_current_win()].diff)
+
+-- A long file name is shortened so the warning still fits one line
+vim.o.columns = 100
+local long = dir .. "/" .. string.rep("long-name-", 12) .. ".md"
+vim.fn.writefile({ "x" }, long)
+vim.cmd("edit! " .. long)
+local lbuf = vim.api.nvim_get_current_buf()
+vim.api.nvim_buf_set_lines(lbuf, 0, -1, false, { "typed" })
+b.start()
+vim.wait(200)
+notes = {}
+vim.fn.writefile({ "saved" }, long .. ".tmp")
+os.rename(long .. ".tmp", long)
+vim.wait(400)
+local lmsg = notes[1] and notes[1].msg or ""
+check("a long name is shortened to fit one line",
+  lmsg:find("…", 1, true) and lmsg:find(":Birta compare", 1, true) and vim.fn.strdisplaywidth(lmsg) <= vim.v.echospace)
+b.stop()
+vim.cmd("buffer " .. buf)
 
 -- Taking the file: the warning's other way out
 notes = {}

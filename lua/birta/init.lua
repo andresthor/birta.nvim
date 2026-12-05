@@ -175,7 +175,13 @@ local function setup_watch(buf, path)
     end
     if vim.bo[buf].modified then
       -- Likely a browser save; :write still asks first. One line: a wrapped one prompts mid-typing
-      vim.notify("birta: " .. name .. " changed on disk; unsaved changes kept (:Birta compare)", vim.log.levels.WARN)
+      local tail = " changed on disk; unsaved changes kept (:Birta compare)"
+      local room = math.max(vim.v.echospace - #"birta: " - #tail, 8)
+      local shown = name
+      if vim.fn.strdisplaywidth(name) > room then
+        shown = "…" .. vim.fn.strcharpart(name, vim.fn.strchars(name) - room + 1)
+      end
+      vim.notify("birta: " .. shown .. tail, vim.log.levels.WARN)
       return
     end
     if not autoread then
@@ -576,8 +582,11 @@ function M.compare()
   end
 
   -- A second compare replaces the first, so one closed split can't end the other's diff
-  if compare_wins[buf] and vim.api.nvim_win_is_valid(compare_wins[buf]) then
-    vim.api.nvim_win_close(compare_wins[buf], true)
+  local prev = compare_wins[buf]
+  -- The window may show another file by now; close it only while it holds the disk copy
+  if prev and vim.api.nvim_win_is_valid(prev)
+    and vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(prev)):find("^birta://disk/") then
+    vim.api.nvim_win_close(prev, true)
   end
   local win = vim.api.nvim_get_current_win()
   vim.cmd("vertical leftabove new")
