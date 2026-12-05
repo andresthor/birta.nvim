@@ -8,10 +8,11 @@ local subcommands = {
   stop = function() require("birta").stop() end,
   toggle = function() require("birta").toggle() end,
   diff = function(rev) require("birta").diff(rev) end,
+  ["diff!"] = function(rev) require("birta").diff_root(rev) end,
 }
 
 -- Subcommands that take one optional argument
-local takes_arg = { diff = true }
+local takes_arg = { diff = true, ["diff!"] = true }
 
 local names = vim.tbl_keys(subcommands)
 table.sort(names)

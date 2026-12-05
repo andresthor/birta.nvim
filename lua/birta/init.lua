@@ -216,7 +216,9 @@ end
 
 ---@param buf number
 ---@param cmd string[]
-local function launch(buf, cmd)
+---@param opts? { scroll?: boolean } scroll defaults to true
+local function launch(buf, cmd, opts)
+  local scroll = not (opts and opts.scroll == false)
   local state = {
     job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil,
     watcher = nil, watch_timer = nil, watch_augroup = nil,
@@ -239,7 +241,7 @@ local function launch(buf, cmd)
       for _, line in ipairs(data) do
         collect(line)
         local p = line:match("127%.0%.0%.1:(%d+)")
-        if p and not state.port then
+        if p and not state.port and scroll then
           state.port = tonumber(p)
           vim.schedule(function()
             if buffers[buf] == state then
@@ -340,6 +342,40 @@ function M.diff(rev)
 
   local targets = rev and { rev .. ":" .. path, path } or { path }
   launch(buf, build_cmd(targets, true))
+end
+
+--- Start a live diff of the whole git repository of the current buffer's file (or of the
+--- working directory) against a git revision. Shows every changed markdown file on one page.
+---@param rev? string revision to compare against (default HEAD)
+function M.diff_root(rev)
+  local buf = vim.api.nvim_get_current_buf()
+  if buffers[buf] then
+    vim.notify("birta: already running for this buffer", vim.log.levels.WARN)
+    return
+  end
+
+  local file = vim.api.nvim_buf_get_name(buf)
+  local dir = file ~= "" and vim.fn.fnamemodify(vim.fn.resolve(vim.fn.fnamemodify(file, ":p")), ":h") or ""
+  if vim.fn.isdirectory(dir) == 0 then dir = vim.fn.getcwd() end
+
+  local ok, res = pcall(function()
+    return vim.system({ "git", "-C", dir, "rev-parse", "--show-toplevel" }, { text = true }):wait()
+  end)
+  if not ok or res.code ~= 0 then
+    vim.notify("birta: " .. dir .. " is not in a git repository", vim.log.levels.ERROR)
+    return
+  end
+  local root = vim.trim(res.stdout)
+
+  local target = rev or "HEAD"
+  if not git_ok({ "rev-parse", "--verify", "--quiet", target .. "^{commit}" }, root) then
+    vim.notify("birta: unknown git revision '" .. target .. "'", vim.log.levels.ERROR)
+    return
+  end
+
+  local targets = rev and { rev .. ":" .. root, root } or { root }
+  -- A cursor line means nothing on a page of many files
+  launch(buf, build_cmd(targets, true), { scroll = false })
 end
 
 --- Stop preview for a buffer (defaults to current).
