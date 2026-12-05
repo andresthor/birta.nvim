@@ -27,7 +27,7 @@ local config = {
   bind = nil,
 }
 
--- Per-buffer state: buf -> { job_id, port, scroll_timer, scroll_augroup }
+-- Per-buffer state: buf -> { job_id, port, scroll_timer, scroll_augroup, watcher, watch_timer, watch_augroup }
 local buffers = {}
 
 ---@param targets string[] file to preview, or the `--diff` operands
@@ -114,11 +114,80 @@ local function teardown_scroll(buf)
   end
 end
 
+local function teardown_watch(buf)
+  local state = buffers[buf]
+  if not state then return end
+  if state.watch_timer then
+    state.watch_timer:stop()
+    state.watch_timer:close()
+    state.watch_timer = nil
+  end
+  if state.watcher then
+    state.watcher:stop()
+    state.watcher:close()
+    state.watcher = nil
+  end
+  if state.watch_augroup then
+    vim.api.nvim_del_augroup_by_id(state.watch_augroup)
+    state.watch_augroup = nil
+  end
+end
+
+--- Reload the buffer when its file changes on disk, e.g. a checkbox ticked in the browser.
+--- Watches the folder, not the file: birta replaces the file by rename, which ends a file watch.
+---@param buf number
+---@param path string
+local function setup_watch(buf, path)
+  local state = buffers[buf]
+  if not state then return end
+  local watcher, timer = vim.uv.new_fs_event(), vim.uv.new_timer()
+  if not (watcher and timer) then return end
+  state.watcher, state.watch_timer = watcher, timer
+  local dir, name = vim.fn.fnamemodify(path, ":h"), vim.fn.fnamemodify(path, ":t")
+
+  -- Tells the file's own writes (:write, a reload) apart from changes made elsewhere
+  local function stat_key()
+    local st = vim.uv.fs_stat(path)
+    return st and table.concat({ st.ino, st.size, st.mtime.sec, st.mtime.nsec }, ":") or "gone"
+  end
+  local seen = stat_key()
+  state.watch_augroup = vim.api.nvim_create_augroup("BirtaWatch" .. buf, { clear = true })
+  vim.api.nvim_create_autocmd("BufWritePost", {
+    group = state.watch_augroup,
+    buffer = buf,
+    callback = function() seen = stat_key() end,
+  })
+
+  local function reload()
+    if buffers[buf] ~= state or not vim.api.nvim_buf_is_valid(buf) then return end
+    local key = stat_key()
+    if key == seen then return end
+    seen = key
+    local autoread = vim.api.nvim_get_option_value("autoread", { buf = buf })
+    if autoread == nil then autoread = vim.o.autoread end
+    if vim.bo[buf].modified or not autoread or key == "gone" then
+      -- Not checktime: it would prompt, and keys typed meanwhile would answer the prompt
+      vim.notify("birta: " .. name .. " changed on disk", vim.log.levels.WARN)
+      return
+    end
+    vim.cmd.checktime(buf)
+  end
+
+  local ok = watcher:start(dir, {}, function(err, fname)
+    if err or (fname and fname ~= name) then return end
+    -- One write is several events (temp file, rename); act once they settle
+    timer:stop()
+    timer:start(100, 0, vim.schedule_wrap(reload))
+  end)
+  if not ok then teardown_watch(buf) end
+end
+
 --- Stop all running previews on Neovim exit.
 vim.api.nvim_create_autocmd("VimLeavePre", {
   callback = function()
     for buf, state in pairs(buffers) do
       teardown_scroll(buf)
+      teardown_watch(buf)
       if state.job_id then
         vim.fn.jobstop(state.job_id)
       end
@@ -148,7 +217,10 @@ end
 ---@param buf number
 ---@param cmd string[]
 local function launch(buf, cmd)
-  local state = { job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil }
+  local state = {
+    job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil,
+    watcher = nil, watch_timer = nil, watch_augroup = nil,
+  }
   buffers[buf] = state
   -- birta (and clap) print why a run failed as "Error: ..." / "error: ..." on stderr
   local err_lines, partial = {}, ""
@@ -183,6 +255,7 @@ local function launch(buf, cmd)
         -- A stopped job can exit after a newer one took over this buffer
         if buffers[buf] == state then
           teardown_scroll(buf)
+          teardown_watch(buf)
           buffers[buf] = nil
         end
         if code ~= 0 and code ~= 143 then
@@ -218,6 +291,10 @@ function M.start()
   local buf, file = current_target()
   if not buf then return end
   launch(buf, build_cmd({ file }))
+  -- A static export exits at once, and a read-only preview never writes the file
+  if buffers[buf] and not config.static_mode and not config.read_only then
+    setup_watch(buf, vim.fn.resolve(vim.fn.fnamemodify(file, ":p")))
+  end
 end
 
 ---@param args string[]
@@ -275,6 +352,7 @@ function M.stop(buf)
     return
   end
   teardown_scroll(buf)
+  teardown_watch(buf)
   if state.job_id then
     vim.fn.jobstop(state.job_id)
   end
