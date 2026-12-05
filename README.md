@@ -86,6 +86,7 @@ require("birta").setup({
   no_embeds = false,         -- leave Obsidian ![[image]] embeds as plain text
   tags = false,              -- render Obsidian #tags as tags
   keep_alive = false,        -- keep serving after the last browser tab closes
+  read_only = false,         -- never write the file from the browser (checkbox toggles off)
   diff_layout = nil,         -- :Birta diff layout: "auto" | "unified" | "split" (nil = birta default, auto)
   bind = nil,                -- keybinding overrides (table, see below)
 })
@@ -94,6 +95,10 @@ require("birta").setup({
 All options map directly to `birta` CLI flags. `static_mode` and `out` apply only to `:Birta start`, and `diff_layout` only to `:Birta diff`.
 
 By default, the preview stops when you close its last browser tab, and `:Birta start` opens a new one. With `keep_alive = true`, the server keeps running until `:Birta stop` or until you delete the buffer. Reopen the tab yourself at the same URL.
+
+By default, ticking a task-list checkbox in the browser writes the change to the file. Set `read_only = true` to keep the browser from writing your files (birta 0.17+).
+
+If birta refuses or fails to start a preview (a missing file, a secret-shaped path such as `.env`, a binary or oversized file), the plugin shows birta's own error message.
 
 ### Keybindings
 
