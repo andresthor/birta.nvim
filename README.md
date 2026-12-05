@@ -18,13 +18,13 @@
 - **Theme support** — custom and bundled; GitHub, Dracula, Nord, Catppuccin, Tokyo Night, and more, with live hot-swap in the browser
 - **Reading mode** — distraction-free centered layout for prose
 - **Raw source view** — toggle between rendered preview and syntax-highlighted source
-- **Live git diff** — see the current file's changes against `HEAD` or any revision
+- **Live git diff** — see the current file's changes, or every changed note in the repository, against `HEAD` or any revision
 - **Auto-cleanup** — preview stops when the buffer is deleted or Neovim exits
 
 ## Requirements
 
 - Neovim >= 0.10
-- [birta](https://github.com/hugvit/birta) CLI in your `PATH` (0.14+ for `:Birta diff` and the newer options)
+- [birta](https://github.com/hugvit/birta) CLI in your `PATH` (0.14+ for `:Birta diff`, 0.16+ for `:Birta diff!`, 0.17+ for `read_only`)
 
 ## Install
 
@@ -51,14 +51,15 @@ use {
 
 ## Commands
 
-| Command             | Description                                                  |
-| ------------------- | ------------------------------------------------------------ |
-| `:Birta start`      | Start preview for the current buffer                         |
-| `:Birta stop`       | Stop preview for the current buffer                          |
-| `:Birta toggle`     | Toggle preview on/off                                        |
-| `:Birta diff [REV]` | Live diff of the current file against `REV` (default `HEAD`) |
+| Command              | Description                                                  |
+| -------------------- | ------------------------------------------------------------ |
+| `:Birta start`       | Start preview for the current buffer                         |
+| `:Birta stop`        | Stop preview for the current buffer                          |
+| `:Birta toggle`      | Toggle preview on/off                                        |
+| `:Birta diff [REV]`  | Live diff of the current file against `REV` (default `HEAD`) |
+| `:Birta diff! [REV]` | Live diff of the whole git repository against `REV`          |
 
-`:Birta diff` compares the file on disk, so the diff refreshes when you `:write`. Pass a revision to compare against an older version, e.g. `:Birta diff HEAD~1` or `:Birta diff main`. The file must be in a git repository and exist at that revision; for an untracked file, use `:Birta start` instead. A buffer runs one preview or diff at a time; `:Birta stop` ends either.
+`:Birta diff` compares the file on disk, so the diff refreshes when you `:write`. Pass a revision to compare against an older version, e.g. `:Birta diff HEAD~1` or `:Birta diff main`. The file must be in a git repository and exist at that revision; for an untracked file, use `:Birta start` instead. `:Birta diff!` compares the whole repository of the current file or folder on one page: every added, removed and changed markdown file, e.g. `:Birta diff! main` for everything a branch changed. A buffer runs one preview or diff at a time; `:Birta stop` ends either, and so does deleting the buffer.
 
 <sub>The previous commands `:BirtaPreview`, `:BirtaStop`, and `:BirtaToggle` have been deprecated in favor of the subcommand pattern above.</sub>
 
