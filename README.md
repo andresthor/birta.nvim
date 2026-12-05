@@ -59,7 +59,7 @@ use {
 | `:Birta diff [REV]`  | Live diff of the current file against `REV` (default `HEAD`) |
 | `:Birta diff! [REV]` | Live diff of the whole git repository against `REV`          |
 
-`:Birta diff` compares the file on disk, so the diff refreshes when you `:write`. Pass a revision to compare against an older version, e.g. `:Birta diff HEAD~1` or `:Birta diff main`. The file must be in a git repository and exist at that revision; for an untracked file, use `:Birta start` instead. `:Birta diff!` compares the whole repository of the current file (or of the working directory) on one page: every added, removed and changed markdown file, e.g. `:Birta diff! main` for everything a branch changed. A buffer runs one preview or diff at a time; `:Birta stop` ends either.
+`:Birta diff` compares the file on disk, so the diff refreshes when you `:write`. Pass a revision to compare against an older version, e.g. `:Birta diff HEAD~1` or `:Birta diff main`. The file must be in a git repository and exist at that revision; for an untracked file, use `:Birta start` instead. `:Birta diff!` compares the whole repository of the current file or folder on one page: every added, removed and changed markdown file, e.g. `:Birta diff! main` for everything a branch changed. A buffer runs one preview or diff at a time; `:Birta stop` ends either, and so does deleting the buffer.
 
 <sub>The previous commands `:BirtaPreview`, `:BirtaStop`, and `:BirtaToggle` have been deprecated in favor of the subcommand pattern above.</sub>
 

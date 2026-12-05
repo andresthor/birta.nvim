@@ -344,8 +344,8 @@ function M.diff(rev)
   launch(buf, build_cmd(targets, true))
 end
 
---- Start a live diff of the whole git repository of the current buffer's file (or of the
---- working directory) against a git revision. Shows every changed markdown file on one page.
+--- Start a live diff of the whole git repository of the current buffer's file or folder (or of
+--- the working directory, from a help or terminal buffer) against a git revision.
 ---@param rev? string revision to compare against (default HEAD)
 function M.diff_root(rev)
   local buf = vim.api.nvim_get_current_buf()
@@ -354,9 +354,22 @@ function M.diff_root(rev)
     return
   end
 
-  local file = vim.api.nvim_buf_get_name(buf)
-  local dir = file ~= "" and vim.fn.fnamemodify(vim.fn.resolve(vim.fn.fnamemodify(file, ":p")), ":h") or ""
-  if vim.fn.isdirectory(dir) == 0 then dir = vim.fn.getcwd() end
+  local name = vim.api.nvim_buf_get_name(buf)
+  -- :edit reuses the empty start-up buffer, and deleting it would end the diff
+  if name == "" and vim.bo[buf].buftype == "" then
+    vim.notify("birta: open a file or folder in the repository first", vim.log.levels.ERROR)
+    return
+  end
+  local dir = vim.fn.getcwd()
+  -- Help, terminal and plugin buffers carry no file of the user's: use the working directory
+  if vim.bo[buf].buftype == "" then
+    local path = vim.fn.resolve(vim.fn.fnamemodify(name, ":p"))
+    if vim.fn.isdirectory(path) == 1 then
+      dir = path
+    elseif vim.fn.isdirectory(vim.fn.fnamemodify(path, ":h")) == 1 then
+      dir = vim.fn.fnamemodify(path, ":h")
+    end
+  end
 
   local ok, res = pcall(function()
     return vim.system({ "git", "-C", dir, "rev-parse", "--show-toplevel" }, { text = true }):wait()

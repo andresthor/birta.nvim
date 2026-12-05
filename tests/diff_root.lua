@@ -45,6 +45,20 @@ check(":Birta diff! REV passes REV:ROOT ROOT", ends_with(msg, "--diff HEAD:" .. 
 msg = run("Birta diff! nope")
 check("an unknown revision is refused", msg:find("unknown git revision 'nope'", 1, true) ~= nil, msg)
 
+vim.cmd("edit " .. repo .. "/notes")
+msg = run("Birta diff!")
+check("a folder buffer diffs its own repository", ends_with(msg, "--diff " .. repo), msg)
+
+vim.cmd("enew")
+msg = run("Birta diff!")
+check("the empty start-up buffer is refused", msg:find("open a file or folder", 1, true) ~= nil, msg)
+
+vim.cmd.cd(repo .. "/notes")
+vim.cmd("enew | setlocal buftype=nofile | file help-like")
+msg = run("Birta diff!")
+check("a special buffer uses the working directory", ends_with(msg, "--diff " .. repo), msg)
+vim.cmd.cd("-")
+
 local outside = vim.fn.tempname()
 vim.fn.mkdir(outside, "p")
 vim.fn.writefile({ "x" }, outside .. "/x.md")
