@@ -19,12 +19,21 @@
 - **Reading mode** — distraction-free centered layout for prose
 - **Raw source view** — toggle between rendered preview and syntax-highlighted source
 - **Live git diff** — see the current file's changes, or every changed note in the repository, against `HEAD` or any revision
+- **Annotations to quickfix** — comments and delete requests left in the browser become a quickfix list you can jump through
 - **Auto-cleanup** — preview stops when the buffer is deleted or Neovim exits
 
 ## Requirements
 
 - Neovim >= 0.10
-- [birta](https://github.com/hugvit/birta) CLI in your `PATH` (0.14+ for `:Birta diff`, 0.16+ for `:Birta diff!`, 0.17+ for `read_only`)
+- [birta](https://github.com/hugvit/birta) CLI in your `PATH`, 0.14+. Some features need a later birta:
+
+| Feature                                   | birta  |
+| ----------------------------------------- | ------ |
+| `:Birta diff`                             | 0.14+  |
+| `:Birta diff!` and its `REV` argument     | 0.16+  |
+| `read_only`                               | 0.17+  |
+| Buffer reload after a checkbox toggle     | 0.19+  |
+| `annotate`, `:Birta annotations`          | 0.20+  |
 
 ## Install
 
@@ -58,6 +67,8 @@ use {
 | `:Birta toggle`      | Toggle preview on/off                                        |
 | `:Birta diff [REV]`  | Live diff of the current file against `REV` (default `HEAD`) |
 | `:Birta diff! [REV]` | Live diff of the whole git repository against `REV`          |
+| `:Birta annotations` | List the current file's annotations in the quickfix list     |
+| `:Birta annotations clear [IDS]` | Remove all of the file's annotations, or only `IDS` (`3,4`) |
 
 `:Birta diff` compares the file on disk, so the diff refreshes when you `:write`. Pass a revision to compare against an older version, e.g. `:Birta diff HEAD~1` or `:Birta diff main`. The file must be in a git repository and exist at that revision; for an untracked file, use `:Birta start` instead. `:Birta diff!` compares the whole repository of the current file or folder on one page: every added, removed and changed markdown file, e.g. `:Birta diff! main` for everything a branch changed. A buffer runs one preview or diff at a time; `:Birta stop` ends either, and so does deleting the buffer.
 
@@ -89,6 +100,7 @@ require("birta").setup({
   tags = false,              -- render Obsidian #tags as tags
   keep_alive = false,        -- keep serving after the last browser tab closes
   read_only = false,         -- never write the file from the browser (checkbox toggles off)
+  annotate = false,          -- let readers comment on the preview, or ask for text to be deleted
   diff_layout = nil,         -- :Birta diff layout: "auto" | "unified" | "split" (nil = birta default, auto)
   bind = nil,                -- keybinding overrides (table, see below)
 })
@@ -101,6 +113,14 @@ By default, the preview stops when you close its last browser tab, and `:Birta s
 By default, ticking a task-list checkbox in the browser writes the change to the file. While a preview runs, the plugin reloads the buffer when its file changes on disk. If the buffer has unsaved changes, or `'autoread'` is off, it warns you instead and leaves the buffer as it is. Set `read_only = true` to keep the browser from writing your files (birta 0.17+).
 
 If birta refuses or fails to start a preview (a missing file, a secret-shaped path such as `.env`, a binary or oversized file), the plugin shows birta's own error message.
+
+### Annotations
+
+With `annotate = true`, you can select text in the browser preview and leave a comment on it, or ask for it to be deleted (birta 0.20+). birta keeps annotations in its own state folder and never writes them into the file. The `annotate` option applies only to `:Birta start`, not to diffs or `static_mode`.
+
+`:Birta annotations` fills the quickfix list with one entry per annotation, for example `#1 [comment] "brown fox" → say why`, at the line where the text is now. An annotation whose text is no longer in the file is still listed, marked `(orphaned)`, without a line. Once you've dealt with them, `:Birta annotations clear` removes them all, and `:Birta annotations clear 1,3` removes only `#1` and `#3`. Both commands work from the quickfix window too, and `clear` refreshes the list.
+
+Anyone who can reach the preview server can leave annotations. The plugin shows comment text as plain text in the quickfix list and never runs it. See birta's [annotations guide](https://github.com/hugvit/birta/blob/main/docs/annotations.md) for how annotations are found again after edits, and its [security notes](https://github.com/hugvit/birta/blob/main/docs/security.md#annotations).
 
 ### Keybindings
 
