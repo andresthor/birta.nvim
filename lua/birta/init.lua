@@ -443,10 +443,17 @@ local function run_annotations(args)
   if res.code ~= 0 then
     local why = vim.trim(res.stderr or ""):match("[^\n]*"):gsub("^[Ee]rror:%s*", "")
     if why == "" then why = "exited with code " .. res.code end
+    -- An older birta rejects the flag itself
+    if why:find("unexpected argument '--annotations'", 1, true) then why = why .. " (needs birta 0.20+)" end
     vim.notify("birta: " .. why, vim.log.levels.ERROR)
     return
   end
   local decoded, data = pcall(vim.json.decode, res.stdout or "", { luanil = { object = true, array = true } })
+  if decoded and type(data) == "table" and type(data.version) == "number" and data.version > 1 then
+    vim.notify("birta: annotation output version " .. data.version .. " is newer than this plugin reads; update birta.nvim",
+      vim.log.levels.ERROR)
+    return
+  end
   if not decoded or type(data) ~= "table" or data.version ~= 1 or type(data.annotations) ~= "table" then
     vim.notify("birta: unexpected --annotations output (needs birta 0.20+)", vim.log.levels.ERROR)
     return
@@ -481,6 +488,16 @@ local function qf_items(annotations, file)
   return items
 end
 
+--- Replace the items of the quickfix list on screen if it lists `file`'s annotations.
+---@param file string
+---@param items table[]
+local function refresh_qf(file, items)
+  local current = vim.fn.getqflist({ id = 0, context = 0 })
+  if type(current.context) == "table" and current.context[QF_KEY] == file then
+    vim.fn.setqflist({}, "r", { id = current.id, items = items })
+  end
+end
+
 ---@param file string
 ---@return string
 local function qf_title(file)
@@ -495,6 +512,8 @@ function M.annotations()
   if not data then return end
   local name = vim.fn.fnamemodify(file, ":t")
   if #data.annotations == 0 then
+    -- They may have been cleared in the browser or by another tool since the list was made
+    refresh_qf(file, {})
     vim.notify("birta: no annotations on " .. name, vim.log.levels.INFO)
     return
   end
@@ -521,10 +540,7 @@ function M.clear_annotations(ids)
   local report = vim.trim(stderr or "")
   if report ~= "" then vim.notify(report, vim.log.levels.INFO) end
 
-  local current = vim.fn.getqflist({ id = 0, context = 0 })
-  if type(current.context) == "table" and current.context[QF_KEY] == file then
-    vim.fn.setqflist({}, "r", { id = current.id, items = qf_items(data.annotations, file) })
-  end
+  refresh_qf(file, qf_items(data.annotations, file))
 end
 
 --- Stop preview for a buffer (defaults to current).

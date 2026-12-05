@@ -25,21 +25,30 @@ local port
 local server = vim.system({ "birta", "--annotate", "--no-open", "--keep-alive", file }, {
   stderr = function(_, data) port = port or (data and tonumber(data:match("127%.0%.0%.1:(%d+)"))) end,
 })
-vim.wait(5000, function() return port ~= nil end)
-local listing = vim.system({ "birta", "--annotations", file, "--json" }, { text = true }):wait()
-local rev = vim.json.decode(listing.stdout).rev
-local function annotate(body)
-  body.rev = rev
-  vim.system({
-    "curl", "-s", "-f", "-X", "POST", "-H", "Content-Type: application/json",
-    "-H", "Origin: http://127.0.0.1:" .. port, "--data", vim.json.encode(body),
-    "http://127.0.0.1:" .. port .. "/api/annotations/t.md",
-  }):wait()
-end
-annotate({ kind = "comment", comment = "say why\n:!rm -rf ~", lines = { start = 3, ["end"] = 3 }, quote = "brown fox" })
-annotate({ kind = "delete", lines = { start = 5, ["end"] = 5 }, quote = "Gone soon." })
+local seeded, why = pcall(function()
+  assert(vim.wait(5000, function() return port ~= nil end), "birta never reported its port")
+  local listing = vim.system({ "birta", "--annotations", file, "--json" }, { text = true }):wait()
+  local rev = vim.json.decode(listing.stdout).rev
+  local function annotate(body)
+    body.rev = rev
+    local res = vim.system({
+      "curl", "-s", "-f", "-X", "POST", "-H", "Content-Type: application/json",
+      "-H", "Origin: http://127.0.0.1:" .. port, "--data", vim.json.encode(body),
+      "http://127.0.0.1:" .. port .. "/api/annotations/t.md",
+    }):wait()
+    assert(res.code == 0, "annotating failed: curl exit " .. res.code)
+  end
+  annotate({ kind = "comment", comment = "say why\n:!rm -rf ~", lines = { start = 3, ["end"] = 3 }, quote = "brown fox" })
+  annotate({ kind = "delete", lines = { start = 5, ["end"] = 5 }, quote = "Gone soon." })
+end)
+-- A --keep-alive server outlives this script unless killed
 server:kill(15)
 server:wait()
+if not seeded then
+  vim.fn.delete(root, "rf")
+  io.write("FAIL: setup: " .. tostring(why) .. "\n")
+  os.exit(1)
+end
 
 -- Removing the quoted text orphans the delete request
 vim.fn.writefile({ "# T", "", "The quick brown fox." }, file)
