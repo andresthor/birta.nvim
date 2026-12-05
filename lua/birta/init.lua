@@ -23,6 +23,7 @@ local config = {
   tags = false,
   keep_alive = false,
   read_only = false,
+  annotate = false,
   diff_layout = nil,
   bind = nil,
 }
@@ -55,6 +56,8 @@ local function build_cmd(targets, diff)
   if diff then
     if config.diff_layout then table.insert(cmd, "--diff-layout"); table.insert(cmd, config.diff_layout) end
   else
+    -- birta ignores --annotate for --static, so leave it to the live preview
+    if config.annotate and not config.static_mode then table.insert(cmd, "--annotate") end
     if config.static_mode then table.insert(cmd, "--static") end
     if config.out then table.insert(cmd, "--out"); table.insert(cmd, config.out) end
   end
@@ -389,6 +392,139 @@ function M.diff_root(rev)
   local targets = rev and { rev .. ":" .. root, root } or { root }
   -- A cursor line means nothing on a page of many files
   launch(buf, build_cmd(targets, true), { scroll = false })
+end
+
+-- Context key that marks a quickfix list as the annotations of one file
+local QF_KEY = "birta_annotations"
+
+--- Escape control characters, so a comment can't break or forge a quickfix line.
+---@param text string
+---@return string
+local function escape(text)
+  local named = { ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
+  return (text:gsub("%c", function(c) return named[c] or string.format("\\x%02x", c:byte()) end))
+end
+
+---@param text string
+---@param max integer characters
+---@return string
+local function clip(text, max)
+  if vim.fn.strchars(text) <= max then return text end
+  return vim.fn.strcharpart(text, 0, max - 1) .. "…"
+end
+
+--- The file whose annotations to read: the current buffer's, or the one the quickfix list shows.
+---@return string?
+local function annotations_target()
+  local buf = vim.api.nvim_get_current_buf()
+  if vim.bo[buf].buftype == "quickfix" then
+    local ctx = vim.fn.getqflist({ context = 0 }).context
+    if type(ctx) == "table" and type(ctx[QF_KEY]) == "string" then return ctx[QF_KEY] end
+  end
+  local file = vim.api.nvim_buf_get_name(buf)
+  if file == "" or vim.bo[buf].buftype ~= "" then
+    vim.notify("birta: buffer has no file", vim.log.levels.ERROR)
+    return
+  end
+  return vim.fn.resolve(vim.fn.fnamemodify(file, ":p"))
+end
+
+--- Run `birta --annotations ARGS --json` and decode what it prints.
+---@param args string[]
+---@return table?, string? decoded JSON, and birta's stderr
+local function run_annotations(args)
+  local cmd = vim.list_extend({ config.cmd, "--annotations" }, args)
+  table.insert(cmd, "--json")
+  local ok, res = pcall(function() return vim.system(cmd, { text = true }):wait(10000) end)
+  if not ok then
+    vim.notify("birta: failed to run (is " .. config.cmd .. " in PATH?)", vim.log.levels.ERROR)
+    return
+  end
+  if res.code ~= 0 then
+    local why = vim.trim(res.stderr or ""):match("[^\n]*"):gsub("^[Ee]rror:%s*", "")
+    if why == "" then why = "exited with code " .. res.code end
+    vim.notify("birta: " .. why, vim.log.levels.ERROR)
+    return
+  end
+  local decoded, data = pcall(vim.json.decode, res.stdout or "", { luanil = { object = true, array = true } })
+  if not decoded or type(data) ~= "table" or data.version ~= 1 or type(data.annotations) ~= "table" then
+    vim.notify("birta: unexpected --annotations output (needs birta 0.20+)", vim.log.levels.ERROR)
+    return
+  end
+  return data, res.stderr
+end
+
+--- One quickfix entry per annotation. Comment and quote are reader-supplied text: shown, never run.
+---@param annotations table[]
+---@param file string
+---@return table[]
+local function qf_items(annotations, file)
+  local items = {}
+  for _, a in ipairs(annotations) do
+    local lines = type(a.lines) == "table" and a.lines or nil
+    local parts = { "#" .. tostring(a.id), "[" .. tostring(a.kind) .. "]" }
+    if a.status == "orphaned" or not lines then table.insert(parts, "(orphaned)") end
+    if type(a.quote) == "string" and a.quote ~= "" then
+      table.insert(parts, '"' .. escape(clip(a.quote, 60)) .. '"')
+    end
+    if type(a.comment) == "string" and a.comment ~= "" then
+      table.insert(parts, "→ " .. escape(a.comment))
+    end
+    table.insert(items, {
+      filename = file,
+      -- An orphan has no place in the file now; line 0 says so instead of pointing somewhere wrong
+      lnum = lines and tonumber(lines.start) or 0,
+      end_lnum = lines and tonumber(lines["end"]) or nil,
+      text = table.concat(parts, " "),
+    })
+  end
+  return items
+end
+
+---@param file string
+---@return string
+local function qf_title(file)
+  return "birta annotations: " .. vim.fn.fnamemodify(file, ":~:.")
+end
+
+--- Fill the quickfix list with the annotations readers left on the current file in the browser.
+function M.annotations()
+  local file = annotations_target()
+  if not file then return end
+  local data = run_annotations({ file })
+  if not data then return end
+  local name = vim.fn.fnamemodify(file, ":t")
+  if #data.annotations == 0 then
+    vim.notify("birta: no annotations on " .. name, vim.log.levels.INFO)
+    return
+  end
+  vim.fn.setqflist({}, " ", {
+    title = qf_title(file),
+    items = qf_items(data.annotations, file),
+    context = { [QF_KEY] = file },
+  })
+  vim.cmd("botright copen")
+end
+
+--- Remove the current file's annotations: all of them, or the ids in `ids` ("3,4").
+---@param ids? string
+function M.clear_annotations(ids)
+  if ids and not (ids:match("^[%d,]+$") and ids:match("^%d") and ids:match("%d$") and not ids:find(",,", 1, true)) then
+    vim.notify("birta: annotation ids must look like 3 or 3,4", vim.log.levels.ERROR)
+    return
+  end
+  local file = annotations_target()
+  if not file then return end
+  local data, stderr = run_annotations({ file, ids and ("--clear=" .. ids) or "--clear" })
+  if not data then return end
+  -- birta reports on stderr what it cleared and which ids it didn't find
+  local report = vim.trim(stderr or "")
+  if report ~= "" then vim.notify(report, vim.log.levels.INFO) end
+
+  local current = vim.fn.getqflist({ id = 0, context = 0 })
+  if type(current.context) == "table" and current.context[QF_KEY] == file then
+    vim.fn.setqflist({}, "r", { id = current.id, items = qf_items(data.annotations, file) })
+  end
 end
 
 --- Stop preview for a buffer (defaults to current).
