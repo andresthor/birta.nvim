@@ -154,6 +154,8 @@ local function launch(buf, cmd)
   local err_lines, partial = {}, ""
   local function collect(line)
     if #err_lines == 0 and not line:match("^[Ee]rror:") then return end
+    -- clap's tip/usage footer is CLI advice, not the reason
+    if line:match("^%s*tip:") or line:match("^Usage:") or line:match("^For more information") then return end
     if line ~= "" and #err_lines < 10 then table.insert(err_lines, line) end
   end
 
