@@ -129,7 +129,7 @@ local function teardown_watch(buf)
   end
 end
 
---- Reload the buffer when something else (a browser checkbox toggle) writes its file.
+--- Reload the buffer when its file changes on disk, e.g. a checkbox ticked in the browser.
 --- Watches the folder, not the file: birta replaces the file by rename, which ends a file watch.
 ---@param buf number
 ---@param path string
@@ -142,20 +142,20 @@ local function setup_watch(buf, path)
   local dir, name = vim.fn.fnamemodify(path, ":h"), vim.fn.fnamemodify(path, ":t")
 
   local function reload()
-    if buffers[buf] ~= state then return end
-    if not vim.api.nvim_buf_is_valid(buf) then return end
-    if vim.bo[buf].modified then
-      -- Let nvim warn that the file changed under unsaved edits
-      vim.cmd.checktime(buf)
+    if buffers[buf] ~= state or not vim.api.nvim_buf_is_valid(buf) then return end
+    local autoread = vim.api.nvim_get_option_value("autoread", { buf = buf })
+    if autoread == nil then autoread = vim.o.autoread end
+    local modified = vim.bo[buf].modified
+    if modified or not autoread then
+      -- Our own :write also lands here; it leaves disk and buffer equal
+      if not modified and vim.deep_equal(vim.fn.readfile(path), vim.api.nvim_buf_get_lines(buf, 0, -1, false)) then
+        return
+      end
+      -- Not checktime: it would prompt, and keys typed meanwhile would answer the prompt
+      vim.notify("birta: " .. name .. " changed on disk", vim.log.levels.WARN)
       return
     end
-    vim.api.nvim_buf_call(buf, function()
-      -- Reload even under 'noautoread': the change came from this preview
-      local saved = vim.api.nvim_get_option_value("autoread", { scope = "local" })
-      vim.opt_local.autoread = true
-      vim.cmd.checktime(buf)
-      if saved == nil then vim.cmd("set autoread<") else vim.opt_local.autoread = saved end
-    end)
+    vim.cmd.checktime(buf)
   end
 
   local ok = watcher:start(dir, {}, function(err, fname)
@@ -202,7 +202,9 @@ end
 ---@param buf number
 ---@param cmd string[]
 local function launch(buf, cmd)
-  local state = { job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil }
+  local state = {
+    job_id = nil, port = nil, scroll_timer = nil, scroll_augroup = nil, watcher = nil, watch_timer = nil,
+  }
   buffers[buf] = state
   -- birta (and clap) print why a run failed as "Error: ..." / "error: ..." on stderr
   local err_lines, partial = {}, ""
@@ -273,8 +275,8 @@ function M.start()
   local buf, file = current_target()
   if not buf then return end
   launch(buf, build_cmd({ file }))
-  -- A static export exits at once and never writes the file
-  if buffers[buf] and not config.static_mode then
+  -- A static export exits at once, and a read-only preview never writes the file
+  if buffers[buf] and not config.static_mode and not config.read_only then
     setup_watch(buf, vim.fn.resolve(vim.fn.fnamemodify(file, ":p")))
   end
 end
