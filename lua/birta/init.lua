@@ -174,10 +174,8 @@ local function setup_watch(buf, path)
       return
     end
     if vim.bo[buf].modified then
-      -- Likely a save from birta's browser editor; :write still asks before replacing it
-      vim.notify("birta: " .. name .. " changed on disk, and the buffer has unsaved changes. Both are kept:"
-        .. " :Birta compare shows the difference, :edit! loads the file, :write asks before replacing it",
-        vim.log.levels.WARN)
+      -- Likely a browser save; :write still asks first. One line: a wrapped one prompts mid-typing
+      vim.notify("birta: " .. name .. " changed on disk; unsaved changes kept (:Birta compare)", vim.log.levels.WARN)
       return
     end
     if not autoread then
@@ -556,6 +554,9 @@ end
 
 --- Show the current buffer against its file on disk, in a diff split. The disk side is a scratch
 --- copy: edit the buffer, then :write, or :edit! to take the file as it is.
+-- buf -> window showing its disk copy
+local compare_wins = {}
+
 function M.compare()
   local buf = vim.api.nvim_get_current_buf()
   local file = vim.api.nvim_buf_get_name(buf)
@@ -574,8 +575,13 @@ function M.compare()
     return
   end
 
+  -- A second compare replaces the first, so one closed split can't end the other's diff
+  if compare_wins[buf] and vim.api.nvim_win_is_valid(compare_wins[buf]) then
+    vim.api.nvim_win_close(compare_wins[buf], true)
+  end
   local win = vim.api.nvim_get_current_win()
   vim.cmd("vertical leftabove new")
+  compare_wins[buf] = vim.api.nvim_get_current_win()
   local disk = vim.api.nvim_get_current_buf()
   vim.api.nvim_buf_set_lines(disk, 0, -1, false, lines)
   vim.bo[disk].buftype = "nofile"

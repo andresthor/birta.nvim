@@ -38,8 +38,9 @@ browser_saves({ "# Notes", "saved in the browser" })
 
 local msg = notes[1] and notes[1].msg or ""
 check("one warning", #notes == 1 and notes[1].level == vim.log.levels.WARN)
-check("the warning says both sides are kept and names :Birta compare",
-  msg:find("unsaved changes", 1, true) and msg:find("Both are kept", 1, true) and msg:find(":Birta compare", 1, true))
+check("the warning says the unsaved changes are kept and names :Birta compare",
+  msg:find("unsaved changes kept", 1, true) and msg:find(":Birta compare", 1, true))
+check("the warning fits one 80-column line", vim.fn.strdisplaywidth(msg) <= 80)
 check("the buffer keeps its unsaved line", vim.api.nvim_buf_get_lines(buf, 1, 2, false)[1] == "typed in nvim")
 check("the browser's save stays on disk", vim.fn.readfile(file)[2] == "saved in the browser")
 check("the buffer is still modified", vim.bo[buf].modified)
@@ -58,6 +59,11 @@ check("the other side holds the file on disk",
 check("the disk side is a read-only scratch copy",
   disk and vim.bo[disk].buftype == "nofile" and not vim.bo[disk].modifiable)
 check("both windows are in diff mode", vim.wo[wins[1]].diff and vim.wo[wins[2]].diff)
+vim.cmd("Birta compare")
+check("a second compare replaces the first", #vim.api.nvim_tabpage_list_wins(0) == 2)
+for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+  if vim.api.nvim_win_get_buf(w) ~= buf then disk = vim.api.nvim_win_get_buf(w) end
+end
 vim.api.nvim_buf_delete(disk, { force = true })
 check("closing the disk side ends diff mode", not vim.wo[vim.api.nvim_get_current_win()].diff)
 
