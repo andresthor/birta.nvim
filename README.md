@@ -36,6 +36,7 @@
 | Buffer reload after a checkbox toggle     | 0.19+  |
 | `annotate`, `:Birta annotations`          | 0.20+  |
 | Editing in the browser                    | 0.21+  |
+| Annotations on by default on this machine | 0.24+  |
 
 ## Install
 
@@ -103,7 +104,7 @@ require("birta").setup({
   tags = false,              -- render Obsidian #tags as tags
   keep_alive = false,        -- keep serving after the last browser tab closes
   read_only = false,         -- never write the file from the browser (checkbox toggles and edits off)
-  annotate = false,          -- let readers comment on the preview, or ask for text to be deleted
+  annotate = nil,            -- true: take annotations from every client | false: off | nil: birta's default
   diff_layout = nil,         -- :Birta diff layout: "auto" | "unified" | "split" (nil = birta default, auto)
   bind = nil,                -- keybinding overrides (table, see below)
 })
@@ -129,7 +130,15 @@ If birta refuses or fails to start a preview (a missing file, a secret-shaped pa
 
 ### Annotations
 
-With `annotate = true`, you can select text in the browser preview and leave a comment on it, or ask for it to be deleted (birta 0.20+). birta keeps annotations in its own state folder and never writes them into the file. The `annotate` option applies only to `:Birta start`, not to diffs or `static_mode`.
+With annotations on, you can select text in the browser preview and leave a comment on it, or ask for it to be deleted (birta 0.20+). birta keeps annotations in its own state folder and never writes them into the file.
+
+| `annotate`      | birta 0.24+                                             | birta 0.20–0.23 |
+| --------------- | ------------------------------------------------------- | --------------- |
+| `nil` (default) | on for a browser on this machine                        | off             |
+| `true`          | on for every client, such as through a proxy or tailnet | on              |
+| `false`         | off (`--no-annotate`)                                   | off             |
+
+The plugin checks `birta --help` once to see whether birta knows `--no-annotate`. The `annotate` option applies only to `:Birta start`, not to diffs or `static_mode`.
 
 `:Birta annotations` fills the quickfix list with one entry per annotation, for example `#1 [comment] "brown fox" → say why`, at the line where the text is now. An annotation whose text is no longer in the file is still listed, marked `(orphaned)`, without a line. Once you've dealt with them, `:Birta annotations clear` removes them all, and `:Birta annotations clear 1,3` removes only `#1` and `#3`. Both commands work from the quickfix window too, and `clear` refreshes the list.
 

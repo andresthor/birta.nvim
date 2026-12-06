@@ -23,13 +23,27 @@ local config = {
   tags = false,
   keep_alive = false,
   read_only = false,
-  annotate = false,
+  annotate = nil,
   diff_layout = nil,
   bind = nil,
 }
 
 -- Per-buffer state: buf -> { job_id, port, scroll_timer, scroll_augroup, watcher, watch_timer, watch_augroup }
 local buffers = {}
+
+-- `birta --help` per command, read once: flags birta added later are passed only when it lists them
+local help_text = {}
+
+---@param flag string
+---@return boolean
+local function supports(flag)
+  local cmd = config.cmd
+  if help_text[cmd] == nil then
+    local ok, res = pcall(function() return vim.system({ cmd, "--help" }, { text = true }):wait(5000) end)
+    help_text[cmd] = ok and res.code == 0 and (res.stdout or "") or ""
+  end
+  return help_text[cmd]:find(vim.pesc(flag) .. "%f[^%w-]") ~= nil
+end
 
 ---@param targets string[] file to preview, or the `--diff` operands
 ---@param diff? boolean
@@ -56,8 +70,14 @@ local function build_cmd(targets, diff)
   if diff then
     if config.diff_layout then table.insert(cmd, "--diff-layout"); table.insert(cmd, config.diff_layout) end
   else
-    -- birta ignores --annotate for --static, so leave it to the live preview
-    if config.annotate and not config.static_mode then table.insert(cmd, "--annotate") end
+    -- birta ignores --annotate for --static, so leave it to the live preview; nil keeps birta's default
+    if not config.static_mode then
+      if config.annotate == true then
+        table.insert(cmd, "--annotate")
+      elseif config.annotate == false and supports("--no-annotate") then
+        table.insert(cmd, "--no-annotate")
+      end
+    end
     if config.static_mode then table.insert(cmd, "--static") end
     if config.out then table.insert(cmd, "--out"); table.insert(cmd, config.out) end
   end
