@@ -40,7 +40,9 @@ local function supports(flag)
   local cmd = config.cmd
   if help_text[cmd] == nil then
     local ok, res = pcall(function() return vim.system({ cmd, "--help" }, { text = true }):wait(5000) end)
-    help_text[cmd] = ok and res.code == 0 and (res.stdout or "") or ""
+    -- leave a failed probe uncached so the next start asks again
+    if not (ok and res.code == 0) then return false end
+    help_text[cmd] = res.stdout or ""
   end
   return help_text[cmd]:find(vim.pesc(flag) .. "%f[^%w-]") ~= nil
 end
