@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hugvit/birta/main/assets/readme/birta-logo.png" width="120" alt="birta logo"/>
+  <img src="https://raw.githubusercontent.com/andresthor/birta/main/assets/readme/birta-logo.png" width="120" alt="birta logo"/>
 </p>
 
 <h3 align="center">
@@ -7,7 +7,7 @@
 </h3>
 
 <p align="center">
-  Neovim plugin for <a href="https://github.com/hugvit/birta">birta</a> — a fast markdown previewer with GitHub-style rendering
+  Neovim plugin for <a href="https://github.com/andresthor/birta">birta</a> — a fast markdown previewer with GitHub-style rendering
 </p>
 
 ## Features
@@ -26,7 +26,7 @@
 ## Requirements
 
 - Neovim >= 0.10
-- [birta](https://github.com/hugvit/birta) CLI in your `PATH`, 0.14+. Some features need a later birta:
+- [birta](https://github.com/andresthor/birta) CLI in your `PATH`, 0.14+. Some features need a later birta:
 
 | Feature                                   | birta  |
 | ----------------------------------------- | ------ |
@@ -44,7 +44,7 @@
 
 ```lua
 {
-  "hugvit/birta.nvim",
+  "andresthor/birta.nvim",
   cmd = { "Birta" },
   opts = {},  -- see Configuration options
 }
@@ -54,7 +54,7 @@
 
 ```lua
 use {
-  "hugvit/birta.nvim",
+  "andresthor/birta.nvim",
   config = function()
     require("birta").setup()  -- see Configuration options
   end,
@@ -124,7 +124,7 @@ If the browser saves while the buffer has unsaved changes, the plugin keeps both
 - `:write` asks before it replaces the browser's save, as for any file changed on disk.
 - `:edit!` drops your changes and loads the browser's save.
 
-The other way round is birta's to guard: if you `:write` while the browser editor has unsaved changes, birta refuses the browser's save and offers to reload, overwrite or copy the text. See birta's [editing guide](https://github.com/hugvit/birta/blob/main/docs/usage.md#editing-in-the-browser). Browser edits are taken only from the machine birta runs on, unless birta's own config sets `remote_edits = true` ([security notes](https://github.com/hugvit/birta/blob/main/docs/security.md#edits)). The plugin passes no option for this.
+The other way round is birta's to guard: if you `:write` while the browser editor has unsaved changes, birta refuses the browser's save and offers to reload, overwrite or copy the text. See birta's [editing guide](https://github.com/andresthor/birta/blob/main/docs/usage.md#editing-in-the-browser). Browser edits are taken only from the machine birta runs on, unless birta's own config sets `remote_edits = true` ([security notes](https://github.com/andresthor/birta/blob/main/docs/security.md#edits)). The plugin passes no option for this.
 
 If birta refuses or fails to start a preview (a missing file, a secret-shaped path such as `.env`, a binary or oversized file), the plugin shows birta's own error message.
 
@@ -142,7 +142,7 @@ The plugin checks `birta --help` once to see whether birta knows `--no-annotate`
 
 `:Birta annotations` fills the quickfix list with one entry per annotation, for example `#1 [comment] "brown fox" → say why`, at the line where the text is now. An annotation whose text is no longer in the file is still listed, marked `(orphaned)`, without a line. Once you've dealt with them, `:Birta annotations clear` removes them all, and `:Birta annotations clear 1,3` removes only `#1` and `#3`. Both commands work from the quickfix window too, and `clear` refreshes the list.
 
-Anyone who can reach the preview server can leave annotations. The plugin shows comment text as plain text in the quickfix list and never runs it. See birta's [annotations guide](https://github.com/hugvit/birta/blob/main/docs/annotations.md) for how annotations are found again after edits, and its [security notes](https://github.com/hugvit/birta/blob/main/docs/security.md#annotations).
+Anyone who can reach the preview server can leave annotations. The plugin shows comment text as plain text in the quickfix list and never runs it. See birta's [annotations guide](https://github.com/andresthor/birta/blob/main/docs/annotations.md) for how annotations are found again after edits, and its [security notes](https://github.com/andresthor/birta/blob/main/docs/security.md#annotations).
 
 ### Keybindings
 
